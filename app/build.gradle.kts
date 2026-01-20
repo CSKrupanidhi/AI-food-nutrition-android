@@ -1,16 +1,17 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.jetbrains.compose)
 }
 
 android {
-    namespace = "com.krupanidhi.healthlens"
+    namespace = "com.krupanidhi.healthlensapp"
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "com.krupanidhi.healthlens"
+        applicationId = "com.krupanidhi.healthlensapp"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -35,6 +36,12 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
+
+    buildFeatures {
+        viewBinding = true
+        compose = true
+    }
+
 }
 
 dependencies {
@@ -51,7 +58,30 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax_version")
     implementation("androidx.camera:camera-lifecycle:$camerax_version")
     implementation("androidx.camera:camera-view:$camerax_version")
+    implementation("com.google.android.gms:play-services-auth:21.0.0") // Check for the latest version
+
 
 // ML Kit Barcode Scanning
     implementation("com.google.mlkit:barcode-scanning:17.2.0")
+
+    // Jetpack Compose
+    val compose_bom = platform("androidx.compose:compose-bom:2024.05.00")
+    implementation(compose_bom)
+    androidTestImplementation(compose_bom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+
+    // Networking
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-moshi:2.9.0")
+    implementation("com.squareup.moshi:moshi-kotlin:1.15.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // Tooling
+    debugImplementation("androidx.compose.ui:ui-tooling")
 }

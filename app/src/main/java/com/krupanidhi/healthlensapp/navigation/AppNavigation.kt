@@ -1,0 +1,45 @@
+package com.krupanidhi.healthlensapp.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.krupanidhi.healthlensapp.presentation.scanner.ScannerScreen
+import com.krupanidhi.healthlensapp.ui.screens.home.HomeScreen
+import com.krupanidhi.healthlensapp.ui.screens.login.LoginScreen
+import com.krupanidhi.healthlensapp.ui.screens.profile.ProfileScreen
+
+@Composable
+fun AppNavigation() {
+    val navController = rememberNavController()
+
+    NavHost(navController = navController, startDestination = Screen.Home.route) { // Changed start destination
+        composable(Screen.Login.route) {
+            LoginScreen(navController = navController)
+        }
+
+        composable(Screen.Home.route) {
+            HomeScreen(
+                onProfileClicked = { navController.navigate(Screen.Profile.route) },
+                onFoodScannerClicked = { navController.navigate(Screen.Scanner.createRoute("food")) },
+                onMedicineScannerClicked = { navController.navigate(Screen.Scanner.createRoute("medicine")) }
+            )
+        }
+
+        composable(
+            route = Screen.Scanner.route,
+            arguments = listOf(navArgument("scanType") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val scanType = backStackEntry.arguments?.getString("scanType") ?: ""
+            ScannerScreen(navController = navController, scanType = scanType)
+        }
+
+        composable(Screen.Profile.route) {
+            ProfileScreen(navController = navController)
+        }
+
+        // TODO: Add composable for ResultScreen
+    }
+}
