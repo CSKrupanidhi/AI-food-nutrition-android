@@ -1,11 +1,13 @@
-from ingredient_risks import INGREDIENT_RISKS
+from logic_engine.ingredient_categories import INGREDIENT_CATEGORIES
+from logic_engine.ingredient_risks import CATEGORY_ALERTS
 
 def analyze_ingredients(ingredients):
-    alerts = []
+    detected = set()
 
     for ing in ingredients:
         ing = ing.lower()
-        if ing in INGREDIENT_RISKS:
-            alerts.append(INGREDIENT_RISKS[ing])
+        for category, keywords in INGREDIENT_CATEGORIES.items():
+            if any(k in ing for k in keywords):
+                detected.add(category)
 
-    return alerts
+    return [CATEGORY_ALERTS[c] for c in detected]

@@ -1,5 +1,6 @@
-from base_thresholds import BASE_THRESHOLDS
-from condition_thresholds import CONDITION_THRESHOLDS
+from logic_engine.base_thresholds import BASE_THRESHOLDS
+from logic_engine.condition_thresholds import CONDITION_THRESHOLDS
+
 
 def analyze_nutrition(nutrition, user_profile):
     alerts = []

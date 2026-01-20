@@ -1,8 +1,9 @@
-from nutrition_normalizer import normalize_nutrition
-from nutrition_engine import analyze_nutrition
-from ingredient_engine import analyze_ingredients
-from goal_engine import evaluate_goals
-from age_guidance import age_guidance
+from logic_engine.nutrition_normalizer import normalize_nutrition
+from logic_engine.nutrition_engine import analyze_nutrition
+from logic_engine.ingredient_engine import analyze_ingredients
+from logic_engine.goal_engine import evaluate_goals
+from logic_engine.age_guidance import age_guidance
+
 
 def analyze_product(product, user_profile):
     nutrition = normalize_nutrition(

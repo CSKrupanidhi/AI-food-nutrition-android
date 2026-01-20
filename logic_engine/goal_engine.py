@@ -1,4 +1,5 @@
-from goal_rules import GOAL_RULES
+from logic_engine.goal_rules import GOAL_RULES
+
 
 def evaluate_goals(nutrition_alerts, goals):
     messages = []
