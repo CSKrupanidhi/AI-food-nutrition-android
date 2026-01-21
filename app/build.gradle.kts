@@ -61,8 +61,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.0.0") // Check for the latest version
 
 
-// ML Kit Barcode Scanning
+// ML Kit
     implementation("com.google.mlkit:barcode-scanning:17.2.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
 
     // Jetpack Compose
     val compose_bom = platform("androidx.compose:compose-bom:2024.05.00")
@@ -81,6 +82,9 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-moshi:2.9.0")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    // Coroutines
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
     // Tooling
     debugImplementation("androidx.compose.ui:ui-tooling")
