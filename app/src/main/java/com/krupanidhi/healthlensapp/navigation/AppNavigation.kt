@@ -6,16 +6,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.krupanidhi.healthlensapp.presentation.result.ResultScreen
 import com.krupanidhi.healthlensapp.presentation.scanner.ScannerScreen
 import com.krupanidhi.healthlensapp.ui.screens.home.HomeScreen
 import com.krupanidhi.healthlensapp.ui.screens.login.LoginScreen
 import com.krupanidhi.healthlensapp.ui.screens.profile.ProfileScreen
+import com.krupanidhi.healthlensapp.ui.screens.splash.SplashScreen
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
 
-    NavHost(navController = navController, startDestination = Screen.Home.route) { // Changed start destination
+    NavHost(navController = navController, startDestination = Screen.Splash.route) {
+        composable(Screen.Splash.route) {
+            SplashScreen(navController = navController)
+        }
+
         composable(Screen.Login.route) {
             LoginScreen(navController = navController)
         }
@@ -40,6 +46,8 @@ fun AppNavigation() {
             ProfileScreen(navController = navController)
         }
 
-        // TODO: Add composable for ResultScreen
+        composable(Screen.Result.route) {
+            ResultScreen(navController = navController)
+        }
     }
 }

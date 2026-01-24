@@ -61,9 +61,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.0.0") // Check for the latest version
 
 
-// ML Kit
+// ML Kit - Switched to bundled model for immediate OCR
     implementation("com.google.mlkit:barcode-scanning:17.2.0")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
+    implementation("com.google.mlkit:text-recognition:16.0.0")
 
     // Jetpack Compose
     val compose_bom = platform("androidx.compose:compose-bom:2024.05.00")
@@ -85,6 +85,9 @@ dependencies {
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+
+    // Image Loading
+    implementation("io.coil-kt:coil-compose:2.6.0")
 
     // Tooling
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,7 +31,7 @@ fun LoginScreen(navController: NavController) {
     val context = LocalContext.current
 
     val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-        .requestIdToken("547787963536-bj8r148jp35h9vempu4nkml3r7b1k9mm.apps.googleusercontent.com")
+        .requestIdToken("547787963536-bj8r148jp35h9vempu4nkml3r7b1k9mm.apps.googleusercontent.com") // Replace with your actual client ID
         .requestEmail()
         .build()
 
@@ -49,14 +48,6 @@ fun LoginScreen(navController: NavController) {
             }
         }
     )
-
-    // Automatically sign in if already logged in
-    LaunchedEffect(key1 = Unit) {
-        val account = GoogleSignIn.getLastSignedInAccount(context)
-        if (account != null) {
-            navigateToHome(navController)
-        }
-    }
 
     Column(
         modifier = Modifier.fillMaxSize(),
