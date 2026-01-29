@@ -1,17 +1,19 @@
 package com.krupanidhi.healthlensapp.presentation.result
 
+import com.krupanidhi.healthlensapp.data.models.Product
+
 /**
- * A simple sealed class to represent the raw result from the scanner.
+ * A simple sealed class to represent the final output from the scanner flow.
  */
-sealed class ScanResult {
-    data class Barcode(val value: String) : ScanResult()
-    data class Ocr(val text: String) : ScanResult()
+sealed class ScanOutput {
+    data class ProductFound(val product: Product) : ScanOutput()
+    data class OcrResult(val text: String) : ScanOutput()
 }
 
 /**
- * A singleton object to hold the scan result during navigation.
- * This is a clean way to pass data between ViewModels without using navigation arguments.
+ * A singleton object to hold the final scan output during navigation.
+ * This is a clean way to pass complex data between ViewModels without using navigation arguments.
  */
 object ResultDataHolder {
-    var scanResult: ScanResult? = null
+    var output: ScanOutput? = null
 }

@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -13,8 +14,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.krupanidhi.healthlensapp.domain.repository.FoodRepository
 import com.krupanidhi.healthlensapp.presentation.result.ResultDataHolder
-import com.krupanidhi.healthlensapp.presentation.result.ScanResult
+import com.krupanidhi.healthlensapp.presentation.result.ScanOutput
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +29,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 sealed class ScannerUiState {
     object Idle : ScannerUiState()
     data class Preview(val bitmap: Bitmap) : ScannerUiState()
-    object Processing : ScannerUiState()
+    object ProcessingBarcode : ScannerUiState()
+    object ProcessingOcr : ScannerUiState()
     data class Error(val message: String) : ScannerUiState()
 }
 
@@ -35,7 +38,7 @@ sealed class NavigationEvent {
     object NavigateToResult : NavigationEvent()
 }
 
-class ScannerViewModel : ViewModel() {
+class ScannerViewModel(private val foodRepository: FoodRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ScannerUiState>(ScannerUiState.Idle)
     val uiState = _uiState.asStateFlow()
@@ -54,22 +57,41 @@ class ScannerViewModel : ViewModel() {
         val currentState = _uiState.value
         if (currentState !is ScannerUiState.Preview) return
 
-        _uiState.value = ScannerUiState.Processing
         viewModelScope.launch {
             val inputImage = InputImage.fromBitmap(currentState.bitmap, 0)
+            _uiState.value = ScannerUiState.ProcessingBarcode
             val barcode = detectBarcode(inputImage)
 
             if (barcode != null) {
-                ResultDataHolder.scanResult = ScanResult.Barcode(barcode)
-                _navigationEvent.send(NavigationEvent.NavigateToResult)
+                val product = foodRepository.getProductByBarcode(barcode)
+                if (product != null) {
+                    ResultDataHolder.output = ScanOutput.ProductFound(product)
+                    _navigationEvent.send(NavigationEvent.NavigateToResult)
+                } else {
+                    _uiState.value = ScannerUiState.Error("Product not found. Try scanning the ingredients.")
+                }
             } else {
+                _uiState.value = ScannerUiState.ProcessingOcr
                 val ocrText = recognizeText(inputImage)
-                if (ocrText != null) {
-                    ResultDataHolder.scanResult = ScanResult.Ocr(ocrText)
+                if (!ocrText.isNullOrBlank()) {
+                    ResultDataHolder.output = ScanOutput.OcrResult(ocrText)
                     _navigationEvent.send(NavigationEvent.NavigateToResult)
                 } else {
                     _uiState.value = ScannerUiState.Error("No barcode or text found.")
                 }
+            }
+        }
+    }
+
+    fun onManualBarcodeSubmit(barcode: String) {
+        viewModelScope.launch {
+            _uiState.value = ScannerUiState.ProcessingBarcode
+            val product = foodRepository.getProductByBarcode(barcode)
+            if (product != null) {
+                ResultDataHolder.output = ScanOutput.ProductFound(product)
+                _navigationEvent.send(NavigationEvent.NavigateToResult)
+            } else {
+                _uiState.value = ScannerUiState.Error("Product not found for this barcode.")
             }
         }
     }
@@ -79,29 +101,24 @@ class ScannerViewModel : ViewModel() {
     }
 
     private suspend fun detectBarcode(image: InputImage): String? {
-        val options = BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build()
-        val scanner = BarcodeScanning.getClient(options)
+        val scanner = BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build())
         return try {
             scanner.process(image).await().firstOrNull()?.rawValue
-        } catch (e: Exception) {
-            null
-        }
+        } catch (e: Exception) { null }
     }
 
     private suspend fun recognizeText(image: InputImage): String? {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         return try {
             recognizer.process(image).await().text
-        } catch (e: Exception) {
-            null
-        }
+        } catch (e: Exception) { null }
     }
 
     private suspend fun <T> Task<T>.await(): T {
-        return suspendCancellableCoroutine { continuation ->
-            addOnSuccessListener { result -> continuation.resume(result) }
-            addOnFailureListener { exception -> continuation.resumeWithException(exception) }
-            addOnCanceledListener { continuation.cancel() }
+        return suspendCancellableCoroutine { cont ->
+            addOnSuccessListener { cont.resume(it) }
+            addOnFailureListener { cont.resumeWithException(it) }
+            addOnCanceledListener { cont.cancel() }
         }
     }
 

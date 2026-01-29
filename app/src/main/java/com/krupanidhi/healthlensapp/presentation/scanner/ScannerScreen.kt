@@ -13,6 +13,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -31,7 +33,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.krupanidhi.healthlensapp.data.remote.RetrofitClient
+import com.krupanidhi.healthlensapp.data.repository.FoodRepositoryImpl
 import com.krupanidhi.healthlensapp.navigation.Screen
+import com.krupanidhi.healthlensapp.presentation.scanner.components.ManualEntryDialog
 import java.util.concurrent.Executor
 
 @Composable
@@ -54,16 +59,15 @@ fun ScannerScreen(
         }
     }
 
-    val viewModel: ScannerViewModel = viewModel() // Simpler viewModel instantiation
+    val foodRepository = remember { FoodRepositoryImpl(RetrofitClient.instance) }
+    val viewModel: ScannerViewModel = viewModel(factory = ScannerViewModelFactory(foodRepository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showManualEntryDialog by remember { mutableStateOf(false) }
 
-    // Listen for navigation events from the ViewModel
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect {
             when (it) {
-                is NavigationEvent.NavigateToResult -> {
-                    navController.navigate(Screen.Result.route)
-                }
+                is NavigationEvent.NavigateToResult -> navController.navigate(Screen.Result.route)
             }
         }
     }
@@ -72,6 +76,16 @@ fun ScannerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
         cameraController.bindToLifecycle(lifecycleOwner)
+    }
+
+    if (showManualEntryDialog) {
+        ManualEntryDialog(
+            onDismissRequest = { showManualEntryDialog = false },
+            onSubmit = {
+                viewModel.onManualBarcodeSubmit(it)
+                showManualEntryDialog = false
+            }
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -86,6 +100,12 @@ fun ScannerScreen(
                             captureImage(cameraController, executor, viewModel)
                         }
                     )
+                    TextButton(
+                        onClick = { showManualEntryDialog = true },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
+                    ) {
+                        Text("Enter Barcode Manually")
+                    }
                 }
                 is ScannerUiState.Preview -> {
                     ImagePreview(
@@ -94,12 +114,15 @@ fun ScannerScreen(
                         onConfirm = { viewModel.onPhotoConfirmed() }
                     )
                 }
-                is ScannerUiState.Processing -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                is ScannerUiState.ProcessingBarcode, is ScannerUiState.ProcessingOcr -> {
+                    // Show the preview image with a loading overlay
+                    val previewState = remember(viewModel.uiState.value) { viewModel.uiState.value as? ScannerUiState.Preview }
+                    previewState?.let { Image(bitmap = it.bitmap.asImageBitmap(), contentDescription = "Processing") }
+                    ProcessingOverlay(if (state is ScannerUiState.ProcessingBarcode) "Analyzing Barcode..." else "Analyzing Ingredients...")
                 }
                 is ScannerUiState.Error -> {
                     Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
-                    viewModel.onRetake() // Reset to Idle
+                    viewModel.onRetake()
                 }
             }
         } else {
@@ -108,7 +131,21 @@ fun ScannerScreen(
     }
 }
 
-// --- UI Components ---
+@Composable
+private fun ProcessingOverlay(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = Color.White)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text, color = Color.White)
+        }
+    }
+}
 
 @Preview(showBackground = true)
 @Composable
@@ -156,8 +193,6 @@ private fun ImagePreview(
     }
 }
 
-// --- Helper Functions ---
-
 private fun captureImage(
     cameraController: LifecycleCameraController,
     executor: Executor,
@@ -172,7 +207,7 @@ private fun captureImage(
             }
 
             override fun onError(exception: ImageCaptureException) {
-                // Handle capture error
+                // You can show a toast here to inform the user
             }
         }
     )
