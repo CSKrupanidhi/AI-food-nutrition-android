@@ -5,7 +5,6 @@ import android.graphics.Matrix
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -17,6 +16,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.krupanidhi.healthlensapp.domain.repository.FoodRepository
 import com.krupanidhi.healthlensapp.presentation.result.ResultDataHolder
 import com.krupanidhi.healthlensapp.presentation.result.ScanOutput
+import com.krupanidhi.healthlensapp.presentation.scanner_entry.ScanMode
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,40 +53,54 @@ class ScannerViewModel(private val foodRepository: FoodRepository) : ViewModel()
         _uiState.value = ScannerUiState.Preview(bitmap)
     }
 
-    fun onPhotoConfirmed() {
+    fun onPhotoConfirmed(scanMode: String) {
         val currentState = _uiState.value
         if (currentState !is ScannerUiState.Preview) return
 
         viewModelScope.launch {
             val inputImage = InputImage.fromBitmap(currentState.bitmap, 0)
-            _uiState.value = ScannerUiState.ProcessingBarcode
-            val barcode = detectBarcode(inputImage)
 
-            if (barcode != null) {
-                val product = foodRepository.getProductByBarcode(barcode)
-                if (product != null) {
-                    ResultDataHolder.output = ScanOutput.ProductFound(product)
-                    _navigationEvent.send(NavigationEvent.NavigateToResult)
-                } else {
-                    _uiState.value = ScannerUiState.Error("Product not found. Try scanning the ingredients.")
-                }
-            } else {
+            if (scanMode == ScanMode.Ingredient.route) {
                 _uiState.value = ScannerUiState.ProcessingOcr
-                val ocrText = recognizeText(inputImage)
-                if (!ocrText.isNullOrBlank()) {
-                    ResultDataHolder.output = ScanOutput.OcrResult(ocrText)
-                    _navigationEvent.send(NavigationEvent.NavigateToResult)
+                processOcr(inputImage)
+            } else {
+                _uiState.value = ScannerUiState.ProcessingBarcode
+                val barcode = detectBarcode(inputImage)
+                if (barcode != null) {
+                    processBarcode(barcode)
                 } else {
-                    _uiState.value = ScannerUiState.Error("No barcode or text found.")
+                    _uiState.value = ScannerUiState.ProcessingOcr
+                    processOcr(inputImage)
                 }
             }
         }
     }
 
+    private suspend fun processOcr(inputImage: InputImage) {
+        val ocrText = recognizeText(inputImage)
+        if (!ocrText.isNullOrBlank()) {
+            ResultDataHolder.output = ScanOutput.OcrResult(ocrText)
+            _navigationEvent.send(NavigationEvent.NavigateToResult)
+        } else {
+            _uiState.value = ScannerUiState.Error("Could not read any text from the image.")
+        }
+    }
+
     fun onManualBarcodeSubmit(barcode: String) {
+        processBarcode(barcode)
+    }
+
+    private fun processBarcode(barcode: String) {
         viewModelScope.launch {
             _uiState.value = ScannerUiState.ProcessingBarcode
-            val product = foodRepository.getProductByBarcode(barcode)
+            val sanitizedBarcode = barcode.trim().filter { it.isDigit() }
+
+            if (sanitizedBarcode.isEmpty()) {
+                _uiState.value = ScannerUiState.Error("Invalid barcode provided.")
+                return@launch
+            }
+
+            val product = foodRepository.getProductByBarcode(sanitizedBarcode)
             if (product != null) {
                 ResultDataHolder.output = ScanOutput.ProductFound(product)
                 _navigationEvent.send(NavigationEvent.NavigateToResult)

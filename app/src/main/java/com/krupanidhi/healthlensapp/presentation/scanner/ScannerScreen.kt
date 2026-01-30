@@ -15,6 +15,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.*
@@ -37,6 +38,7 @@ import com.krupanidhi.healthlensapp.data.remote.RetrofitClient
 import com.krupanidhi.healthlensapp.data.repository.FoodRepositoryImpl
 import com.krupanidhi.healthlensapp.navigation.Screen
 import com.krupanidhi.healthlensapp.presentation.scanner.components.ManualEntryDialog
+import com.krupanidhi.healthlensapp.presentation.scanner_entry.ScanMode
 import java.util.concurrent.Executor
 
 @Composable
@@ -93,6 +95,18 @@ fun ScannerScreen(
             when (val state = uiState) {
                 is ScannerUiState.Idle -> {
                     CameraPreview(cameraController)
+                    // Instructional Text Overlay
+                    Box(modifier = Modifier.fillMaxSize().padding(top = 80.dp), contentAlignment = Alignment.TopCenter) {
+                        Text(
+                            text = if (scanType == ScanMode.Ingredient.route) {
+                                "Capture ingredients or nutrition label clearly"
+                            } else {
+                                "Center barcode in the frame"
+                            },
+                            color = Color.White,
+                            modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(8.dp)
+                        )
+                    }
                     CaptureButton(
                         modifier = Modifier.align(Alignment.BottomCenter),
                         onClick = {
@@ -100,22 +114,24 @@ fun ScannerScreen(
                             captureImage(cameraController, executor, viewModel)
                         }
                     )
-                    TextButton(
-                        onClick = { showManualEntryDialog = true },
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
-                    ) {
-                        Text("Enter Barcode Manually")
+                    // Fallback manual entry button for barcode mode
+                    if (scanType == ScanMode.Barcode.route) {
+                        TextButton(
+                            onClick = { showManualEntryDialog = true },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
+                        ) {
+                            Text("Enter Barcode Manually")
+                        }
                     }
                 }
                 is ScannerUiState.Preview -> {
                     ImagePreview(
                         bitmap = state.bitmap,
                         onRetake = { viewModel.onRetake() },
-                        onConfirm = { viewModel.onPhotoConfirmed() }
+                        onConfirm = { viewModel.onPhotoConfirmed(scanType) } // Pass the scanType
                     )
                 }
                 is ScannerUiState.ProcessingBarcode, is ScannerUiState.ProcessingOcr -> {
-                    // Show the preview image with a loading overlay
                     val previewState = remember(viewModel.uiState.value) { viewModel.uiState.value as? ScannerUiState.Preview }
                     previewState?.let { Image(bitmap = it.bitmap.asImageBitmap(), contentDescription = "Processing") }
                     ProcessingOverlay(if (state is ScannerUiState.ProcessingBarcode) "Analyzing Barcode..." else "Analyzing Ingredients...")
@@ -207,7 +223,7 @@ private fun captureImage(
             }
 
             override fun onError(exception: ImageCaptureException) {
-                // You can show a toast here to inform the user
+                // Handle error
             }
         }
     )

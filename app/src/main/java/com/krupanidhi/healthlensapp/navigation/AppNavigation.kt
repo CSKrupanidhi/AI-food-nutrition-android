@@ -8,6 +8,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.krupanidhi.healthlensapp.presentation.result.ResultScreen
 import com.krupanidhi.healthlensapp.presentation.scanner.ScannerScreen
+import com.krupanidhi.healthlensapp.presentation.scanner_entry.FoodScannerEntryScreen
 import com.krupanidhi.healthlensapp.ui.screens.home.HomeScreen
 import com.krupanidhi.healthlensapp.ui.screens.login.LoginScreen
 import com.krupanidhi.healthlensapp.ui.screens.profile.ProfileScreen
@@ -29,16 +30,20 @@ fun AppNavigation() {
         composable(Screen.Home.route) {
             HomeScreen(
                 onProfileClicked = { navController.navigate(Screen.Profile.route) },
-                onFoodScannerClicked = { navController.navigate(Screen.Scanner.createRoute("food")) },
-                onMedicineScannerClicked = { navController.navigate(Screen.Scanner.createRoute("medicine")) }
+                onFoodScannerClicked = { navController.navigate("food_scanner_entry") },
+                onMedicineScannerClicked = { /* TODO: Create medicine flow */ }
             )
+        }
+
+        composable("food_scanner_entry") {
+            FoodScannerEntryScreen(navController = navController)
         }
 
         composable(
             route = Screen.Scanner.route,
             arguments = listOf(navArgument("scanType") { type = NavType.StringType })
         ) { backStackEntry ->
-            val scanType = backStackEntry.arguments?.getString("scanType") ?: ""
+            val scanType = backStackEntry.arguments?.getString("scanType") ?: "barcode"
             ScannerScreen(navController = navController, scanType = scanType)
         }
 
