@@ -12,5 +12,6 @@ sealed class Screen(val route: String) {
     object Scanner : Screen("scanner_screen/{scanType}") { // Pass the scan type (food/medicine)
         fun createRoute(scanType: String) = "scanner_screen/$scanType"
     }
+    object Analysis : Screen("analysis_screen")
     object Result : Screen("result_screen")
 }

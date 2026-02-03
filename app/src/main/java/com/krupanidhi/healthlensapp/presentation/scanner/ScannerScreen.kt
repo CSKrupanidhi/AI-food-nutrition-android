@@ -61,7 +61,7 @@ fun ScannerScreen(
         }
     }
 
-    val foodRepository = remember { FoodRepositoryImpl(RetrofitClient.instance) }
+    val foodRepository = remember { FoodRepositoryImpl(RetrofitClient.foodFactsApi) }
     val viewModel: ScannerViewModel = viewModel(factory = ScannerViewModelFactory(foodRepository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showManualEntryDialog by remember { mutableStateOf(false) }
@@ -69,9 +69,14 @@ fun ScannerScreen(
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect {
             when (it) {
-                is NavigationEvent.NavigateToResult -> navController.navigate(Screen.Result.route)
+                is NavigationEvent.NavigateToAnalysis -> navController.navigate(Screen.Analysis.route)
             }
         }
+    }
+    
+    uiState.errorMessage?.let {
+        Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+        viewModel.clearError() 
     }
 
     val cameraController = remember { LifecycleCameraController(context) }
@@ -92,55 +97,48 @@ fun ScannerScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
-            when (val state = uiState) {
-                is ScannerUiState.Idle -> {
-                    CameraPreview(cameraController)
-                    // Instructional Text Overlay
-                    Box(modifier = Modifier.fillMaxSize().padding(top = 80.dp), contentAlignment = Alignment.TopCenter) {
-                        Text(
-                            text = if (scanType == ScanMode.Ingredient.route) {
-                                "Capture ingredients or nutrition label clearly"
-                            } else {
-                                "Center barcode in the frame"
-                            },
-                            color = Color.White,
-                            modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(8.dp)
-                        )
-                    }
-                    CaptureButton(
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        onClick = {
-                            val executor = ContextCompat.getMainExecutor(context)
-                            captureImage(cameraController, executor, viewModel)
-                        }
-                    )
-                    // Fallback manual entry button for barcode mode
-                    if (scanType == ScanMode.Barcode.route) {
-                        TextButton(
-                            onClick = { showManualEntryDialog = true },
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
-                        ) {
-                            Text("Enter Barcode Manually")
-                        }
-                    }
-                }
-                is ScannerUiState.Preview -> {
-                    ImagePreview(
-                        bitmap = state.bitmap,
-                        onRetake = { viewModel.onRetake() },
-                        onConfirm = { viewModel.onPhotoConfirmed(scanType) } // Pass the scanType
+            if (uiState.capturedImage == null) {
+                CameraPreview(cameraController)
+                // Instructional Text Overlay
+                Box(modifier = Modifier.fillMaxSize().padding(top = 80.dp), contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        text = if (scanType == ScanMode.Ingredient.route) {
+                            "Capture ingredients or nutrition label clearly"
+                        } else {
+                            "Center barcode in the frame"
+                        },
+                        color = Color.White,
+                        modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(8.dp)
                     )
                 }
-                is ScannerUiState.ProcessingBarcode, is ScannerUiState.ProcessingOcr -> {
-                    val previewState = remember(viewModel.uiState.value) { viewModel.uiState.value as? ScannerUiState.Preview }
-                    previewState?.let { Image(bitmap = it.bitmap.asImageBitmap(), contentDescription = "Processing") }
-                    ProcessingOverlay(if (state is ScannerUiState.ProcessingBarcode) "Analyzing Barcode..." else "Analyzing Ingredients...")
+                CaptureButton(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onClick = {
+                        val executor = ContextCompat.getMainExecutor(context)
+                        captureImage(cameraController, executor, viewModel)
+                    }
+                )
+                // Fallback manual entry button for barcode mode
+                if (scanType == ScanMode.Barcode.route) {
+                    TextButton(
+                        onClick = { showManualEntryDialog = true },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp)
+                    ) {
+                        Text("Enter Barcode Manually")
+                    }
                 }
-                is ScannerUiState.Error -> {
-                    Toast.makeText(context, state.message, Toast.LENGTH_LONG).show()
-                    viewModel.onRetake()
-                }
+            } else {
+                ImagePreview(
+                    bitmap = uiState.capturedImage!!,
+                    onRetake = { viewModel.onRetake() },
+                    onConfirm = { viewModel.onPhotoConfirmed(scanType) }
+                )
             }
+
+            if (uiState.isLoading) {
+                ProcessingOverlay(text = uiState.loadingMessage)
+            }
+
         } else {
             Text("Camera permission is required.", modifier = Modifier.align(Alignment.Center))
         }
@@ -223,7 +221,7 @@ private fun captureImage(
             }
 
             override fun onError(exception: ImageCaptureException) {
-                // Handle error
+                // Handle capture error
             }
         }
     )

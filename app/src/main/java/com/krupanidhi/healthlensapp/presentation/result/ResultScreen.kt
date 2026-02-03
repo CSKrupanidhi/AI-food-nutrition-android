@@ -8,19 +8,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.krupanidhi.healthlensapp.data.models.Product
-import com.krupanidhi.healthlensapp.presentation.result.components.*
+import com.krupanidhi.healthlensapp.data.remote.dto.backend.AnalysisPayload
+import com.krupanidhi.healthlensapp.presentation.result.components.AlertsCard
+import com.krupanidhi.healthlensapp.presentation.result.components.VerdictCard
 
+// This is the data class definition that was missing
 data class ProductAlternative(val name: String, val imageUrl: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResultScreen(navController: NavController) {
     val viewModel: ResultViewModel = viewModel()
-    val scanOutput = remember { viewModel.getScanOutput() }
+    // This is the corrected state collection
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val analysis = uiState.analysis
 
     Scaffold(
         topBar = {
@@ -40,42 +47,57 @@ fun ResultScreen(navController: NavController) {
                 .padding(paddingValues),
             contentAlignment = Alignment.Center
         ) {
-            when (scanOutput) {
-                is ScanOutput.ProductFound -> {
-                    ResultContent(scanOutput.product)
-                }
-                is ScanOutput.OcrResult -> {
-                    // TODO: Implement the UI for displaying OCR results and analysis
-                    Text("OCR Result: ${scanOutput.text}")
-                }
-                null -> {
-                    Text("Error: No data received.")
-                }
+            if (analysis != null) {
+                ResultContent(analysis)
+            } else {
+                Text("Error: Analysis data is not available.")
             }
         }
     }
 }
 
 @Composable
-private fun ResultContent(product: Product) {
+private fun ResultContent(analysis: AnalysisPayload) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 1. Overall Verdict
         item {
-            ProductHeader(
-                productName = product.name,
-                category = product.brand,
-                imageUrl = product.imageUrl
+            VerdictCard(verdict = analysis.ageNote ?: "General consumption advice not available.")
+        }
+
+        // 2. Ingredient Alerts
+        if (analysis.ingredientAlerts.isNotEmpty()) {
+            item {
+                AlertsCard(title = "Ingredient Alerts", alerts = analysis.ingredientAlerts, containerColor = MaterialTheme.colorScheme.errorContainer)
+            }
+        }
+
+        // 3. Nutrition Alerts
+        if (analysis.nutritionAlerts.isNotEmpty()) {
+            item {
+                AlertsCard(title = "Nutrition Alerts", alerts = analysis.nutritionAlerts, containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+            }
+        }
+        
+        // 4. Goal-based Messages
+        if (analysis.goalMessages.isNotEmpty()) {
+            item {
+                AlertsCard(title = "For Your Goals", alerts = analysis.goalMessages, containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            }
+        }
+
+        // 5. Disclaimer
+        item {
+            Text(
+                text = analysis.disclaimer ?: "This information is for awareness only and not medical advice.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Gray,
+                fontStyle = FontStyle.Italic,
+                modifier = Modifier.padding(top = 16.dp)
             )
-        }
-        item {
-            val facts = product.nutritionFacts.map { it.name to it.getFormattedValue() }
-            NutritionCard(facts = facts)
-        }
-        item {
-            IngredientsCard(ingredients = product.ingredients)
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.krupanidhi.healthlensapp.presentation.analysis.AnalysisScreen
 import com.krupanidhi.healthlensapp.presentation.result.ResultScreen
 import com.krupanidhi.healthlensapp.presentation.scanner.ScannerScreen
 import com.krupanidhi.healthlensapp.presentation.scanner_entry.FoodScannerEntryScreen
@@ -22,23 +23,19 @@ fun AppNavigation() {
         composable(Screen.Splash.route) {
             SplashScreen(navController = navController)
         }
-
         composable(Screen.Login.route) {
             LoginScreen(navController = navController)
         }
-
         composable(Screen.Home.route) {
             HomeScreen(
                 onProfileClicked = { navController.navigate(Screen.Profile.route) },
                 onFoodScannerClicked = { navController.navigate("food_scanner_entry") },
-                onMedicineScannerClicked = { /* TODO: Create medicine flow */ }
+                onMedicineScannerClicked = { /* TODO: Medicine flow */ }
             )
         }
-
         composable("food_scanner_entry") {
             FoodScannerEntryScreen(navController = navController)
         }
-
         composable(
             route = Screen.Scanner.route,
             arguments = listOf(navArgument("scanType") { type = NavType.StringType })
@@ -46,13 +43,14 @@ fun AppNavigation() {
             val scanType = backStackEntry.arguments?.getString("scanType") ?: "barcode"
             ScannerScreen(navController = navController, scanType = scanType)
         }
-
-        composable(Screen.Profile.route) {
-            ProfileScreen(navController = navController)
+        composable(Screen.Analysis.route) { // New route
+            AnalysisScreen(navController = navController)
         }
-
         composable(Screen.Result.route) {
             ResultScreen(navController = navController)
+        }
+        composable(Screen.Profile.route) {
+            ProfileScreen(navController = navController)
         }
     }
 }
