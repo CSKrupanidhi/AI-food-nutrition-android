@@ -1,13 +1,36 @@
 from logic_engine.ingredient_categories import INGREDIENT_CATEGORIES
 from logic_engine.ingredient_risks import CATEGORY_ALERTS
 
-def analyze_ingredients(ingredients):
-    detected = set()
+def analyze_ingredients(ingredients, user_profile):
+    alerts = []
 
-    for ing in ingredients:
-        ing = ing.lower()
-        for category, keywords in INGREDIENT_CATEGORIES.items():
-            if any(k in ing for k in keywords):
-                detected.add(category)
+    conditions = user_profile.get("conditions", [])
+    goals = user_profile.get("goals", [])
 
-    return [CATEGORY_ALERTS[c] for c in detected]
+    text = " ".join(ingredients).lower()
+
+    if "palm oil" in text:
+        if "heart" in conditions:
+            alerts.append({
+                "type": "RISK",
+                "message": "Contains palm oil – not suitable for heart conditions"
+            })
+        else:
+            alerts.append({
+                "type": "RISK",
+                "message": "Contains refined oils – limit frequent intake"
+            })
+
+    if "sugar" in text and "diabetes" in conditions:
+        alerts.append({
+            "type": "RISK",
+            "message": "Contains added sugar – not suitable for diabetes"
+        })
+
+    if "milk" in text:
+        alerts.append({
+            "type": "ALLERGEN",
+            "message": "Contains milk ingredients"
+        })
+
+    return alerts

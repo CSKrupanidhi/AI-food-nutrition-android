@@ -12,7 +12,7 @@ def analyze_product(product, user_profile):
     sources = []
 
     # Nutrition
-    if product.get("nutrition_per_100g") and product.get("packet_weight_g"):
+    if product.get("nutrition_per_100g") and product.get("packet_weight_g") is not None:
         normalized = normalize_nutrition(
             product["nutrition_per_100g"],
             product["packet_weight_g"]
