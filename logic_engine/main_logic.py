@@ -1,24 +1,43 @@
-from logic_engine.nutrition_normalizer import normalize_nutrition
 from logic_engine.nutrition_engine import analyze_nutrition
 from logic_engine.ingredient_engine import analyze_ingredients
-from logic_engine.goal_engine import evaluate_goals
-from logic_engine.age_guidance import age_guidance
+from logic_engine.goal_engine import analyze_goals
+from logic_engine.response_builder import build_response
+from logic_engine.nutrition_normalizer import normalize_nutrition
+
 
 def analyze_product(product, user_profile):
-    nutrition = normalize_nutrition(
-        product["nutrition_per_100g"],
-        product["packet_weight_g"]
+    nutrition_alerts = []
+    ingredient_alerts = []
+    recommendations = []
+    sources = []
+
+    # Nutrition
+    if product.get("nutrition_per_100g") and product.get("packet_weight_g"):
+        normalized = normalize_nutrition(
+            product["nutrition_per_100g"],
+            product["packet_weight_g"]
+        )
+        nutrition_alerts = analyze_nutrition(normalized, user_profile)
+        sources.append("barcode")
+
+    # Ingredients
+    if product.get("ingredients"):
+        ingredient_alerts = analyze_ingredients(
+            product["ingredients"],
+            user_profile
+        )
+        sources.append("ocr")
+
+    # Goals → recommendations
+    recommendations = analyze_goals(
+        nutrition_alerts,
+        ingredient_alerts,
+        user_profile.get("goals", [])
     )
 
-    nutrition_alerts = analyze_nutrition(nutrition, user_profile)
-    ingredient_alerts = analyze_ingredients(product["ingredients"])
-    goal_messages = evaluate_goals(nutrition_alerts, user_profile["goals"])
-    age_note = age_guidance(user_profile["age"])
-
-    return {
-        "nutrition_alerts": nutrition_alerts,
-        "ingredient_alerts": ingredient_alerts,
-        "goal_messages": goal_messages,
-        "age_note": age_note,
-        "disclaimer": "This information is for awareness only and not medical advice."
-    }
+    return build_response(
+        nutrition_alerts,
+        ingredient_alerts,
+        sources,
+        recommendations
+    )
