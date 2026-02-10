@@ -1,22 +1,24 @@
 package com.krupanidhi.healthlensapp.presentation.result
 
 import androidx.lifecycle.ViewModel
-import com.krupanidhi.healthlensapp.data.remote.dto.backend.AnalysisPayload
+import com.krupanidhi.healthlensapp.data.remote.dto.backend.v2.BackendResponseV2
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-// A new, simpler UI state for this screen
+// A dedicated state class for the Result Screen's UI
 data class ResultScreenState(
-    val analysis: AnalysisPayload? = null
+    val analysis: BackendResponseV2? = null
 )
 
 /**
- * This ViewModel is now extremely simple and has NO constructor parameters.
- * Its only job is to retrieve the pre-computed analysis from the data holder.
+ * This ViewModel now correctly follows the MVVM pattern for Compose.
+ * It exposes its data via a StateFlow, which the UI observes.
  */
 class ResultViewModel : ViewModel() {
 
+    // Private mutable state that can be changed only within the ViewModel
     private val _uiState = MutableStateFlow(ResultScreenState())
+    // Public, immutable state that the UI can safely collect
     val uiState = _uiState.asStateFlow()
 
     init {

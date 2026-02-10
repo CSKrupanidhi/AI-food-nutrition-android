@@ -11,9 +11,11 @@ data class BackendRequest(
 
 @JsonClass(generateAdapter = true)
 data class ProductPayload(
-    @Json(name = "nutrition_per_100g") val nutrition: NutritionPayload,
-    @Json(name = "packet_weight_g") val weight: Double? = 0.0, // Defaulting to 0 if not available
-    @Json(name = "ingredients") val ingredients: List<String>
+    // This can now be null if we only have ingredients from an OCR scan
+    @Json(name = "nutrition_per_100g") val nutrition: NutritionPayload?,
+    @Json(name = "packet_weight_g") val weight: Double? = 0.0,
+    // This can now be null if OpenFoodFacts fails to provide an ingredients list
+    @Json(name = "ingredients") val ingredients: List<String>?
 )
 
 @JsonClass(generateAdapter = true)

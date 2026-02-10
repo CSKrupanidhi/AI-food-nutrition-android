@@ -14,18 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.krupanidhi.healthlensapp.data.remote.dto.backend.AnalysisPayload
+import com.krupanidhi.healthlensapp.data.remote.dto.backend.v2.BackendResponseV2
 import com.krupanidhi.healthlensapp.presentation.result.components.AlertsCard
 import com.krupanidhi.healthlensapp.presentation.result.components.VerdictCard
 
-// This is the data class definition that was missing
 data class ProductAlternative(val name: String, val imageUrl: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResultScreen(navController: NavController) {
     val viewModel: ResultViewModel = viewModel()
-    // This is the corrected state collection
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val analysis = uiState.analysis
 
@@ -57,42 +55,54 @@ fun ResultScreen(navController: NavController) {
 }
 
 @Composable
-private fun ResultContent(analysis: AnalysisPayload) {
+private fun ResultContent(analysis: BackendResponseV2) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Overall Verdict
+        // 1. Overall Verdict from the new 'summary' object
         item {
-            VerdictCard(verdict = analysis.ageNote ?: "General consumption advice not available.")
+            VerdictCard(verdict = analysis.summary.overallVerdict)
         }
 
-        // 2. Ingredient Alerts
-        if (analysis.ingredientAlerts.isNotEmpty()) {
+        // 2. Ingredient Alerts from the new 'ingredientAnalysis' object
+        if (analysis.ingredientAnalysis.available && analysis.ingredientAnalysis.alerts.isNotEmpty()) {
             item {
-                AlertsCard(title = "Ingredient Alerts", alerts = analysis.ingredientAlerts, containerColor = MaterialTheme.colorScheme.errorContainer)
+                AlertsCard(
+                    title = "Ingredient Alerts",
+                    alerts = analysis.ingredientAnalysis.alerts.map { it.message }, // Extracting the message string
+                    containerColor = MaterialTheme.colorScheme.errorContainer
+                )
             }
         }
 
-        // 3. Nutrition Alerts
-        if (analysis.nutritionAlerts.isNotEmpty()) {
+        // 3. Nutrition Alerts from the new 'nutritionAnalysis' object
+        if (analysis.nutritionAnalysis.available && analysis.nutritionAnalysis.alerts.isNotEmpty()) {
             item {
-                AlertsCard(title = "Nutrition Alerts", alerts = analysis.nutritionAlerts, containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                AlertsCard(
+                    title = "Nutrition Alerts",
+                    alerts = analysis.nutritionAnalysis.alerts.map { it.message }, // Extracting the message string
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                )
             }
         }
         
-        // 4. Goal-based Messages
-        if (analysis.goalMessages.isNotEmpty()) {
+        // 4. Recommendations
+        if (analysis.recommendations.isNotEmpty()) {
             item {
-                AlertsCard(title = "For Your Goals", alerts = analysis.goalMessages, containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                AlertsCard(
+                    title = "Recommendations",
+                    alerts = analysis.recommendations,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
             }
         }
 
         // 5. Disclaimer
         item {
             Text(
-                text = analysis.disclaimer ?: "This information is for awareness only and not medical advice.",
+                text = analysis.disclaimer,
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray,
                 fontStyle = FontStyle.Italic,
