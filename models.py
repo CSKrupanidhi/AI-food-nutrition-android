@@ -1,11 +1,12 @@
 from pydantic import BaseModel
-from typing import List
+
 
 class UserProfile(BaseModel):
     age: int
-    conditions: List[str]
-    goals: List[str]
+    conditions: list[str] = []
+    goals: list[str] = []
+
 
 class BarcodeRequest(BaseModel):
     barcode: str
-    user_profile: UserProfile
+    user_profile: UserProfile | None = None
