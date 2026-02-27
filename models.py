@@ -1,4 +1,5 @@
 from pydantic import BaseModel
+from typing import Optional,List
 
 
 class UserProfile(BaseModel):
@@ -9,4 +10,4 @@ class UserProfile(BaseModel):
 
 class BarcodeRequest(BaseModel):
     barcode: str
-    user_profile: UserProfile | None = None
+    user_profile: Optional[UserProfile] | None = None
