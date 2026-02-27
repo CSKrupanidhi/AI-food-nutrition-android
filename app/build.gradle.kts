@@ -61,7 +61,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-auth:21.0.0") // Check for the latest version
 
 
-// ML Kit - Switched to bundled model for immediate OCR
+// ML Kit
     implementation("com.google.mlkit:barcode-scanning:17.2.0")
     implementation("com.google.mlkit:text-recognition:16.0.0")
 
@@ -77,7 +77,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.navigation:navigation-compose:2.7.7")
 
-    // Networking
+    // Networking - Switched to Moshi
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-moshi:2.9.0")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.0")

@@ -34,8 +34,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.krupanidhi.healthlensapp.data.remote.RetrofitClient
-import com.krupanidhi.healthlensapp.data.repository.FoodRepositoryImpl
 import com.krupanidhi.healthlensapp.navigation.Screen
 import com.krupanidhi.healthlensapp.presentation.scanner.components.ManualEntryDialog
 import com.krupanidhi.healthlensapp.presentation.scanner_entry.ScanMode
@@ -61,8 +59,8 @@ fun ScannerScreen(
         }
     }
 
-    val foodRepository = remember { FoodRepositoryImpl(RetrofitClient.foodFactsApi) }
-    val viewModel: ScannerViewModel = viewModel(factory = ScannerViewModelFactory(foodRepository))
+    // The ScannerViewModel now has no dependencies and needs no factory
+    val viewModel: ScannerViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showManualEntryDialog by remember { mutableStateOf(false) }
 
@@ -76,7 +74,7 @@ fun ScannerScreen(
     
     uiState.errorMessage?.let {
         Toast.makeText(context, it, Toast.LENGTH_LONG).show()
-        viewModel.clearError() 
+        viewModel.clearError()
     }
 
     val cameraController = remember { LifecycleCameraController(context) }
@@ -99,14 +97,9 @@ fun ScannerScreen(
         if (hasCameraPermission) {
             if (uiState.capturedImage == null) {
                 CameraPreview(cameraController)
-                // Instructional Text Overlay
                 Box(modifier = Modifier.fillMaxSize().padding(top = 80.dp), contentAlignment = Alignment.TopCenter) {
                     Text(
-                        text = if (scanType == ScanMode.Ingredient.route) {
-                            "Capture ingredients or nutrition label clearly"
-                        } else {
-                            "Center barcode in the frame"
-                        },
+                        text = if (scanType == ScanMode.Ingredient.route) "Capture ingredients or nutrition label clearly" else "Center barcode in the frame",
                         color = Color.White,
                         modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(8.dp)
                     )
@@ -118,7 +111,6 @@ fun ScannerScreen(
                         captureImage(cameraController, executor, viewModel)
                     }
                 )
-                // Fallback manual entry button for barcode mode
                 if (scanType == ScanMode.Barcode.route) {
                     TextButton(
                         onClick = { showManualEntryDialog = true },
@@ -133,10 +125,6 @@ fun ScannerScreen(
                     onRetake = { viewModel.onRetake() },
                     onConfirm = { viewModel.onPhotoConfirmed(scanType) }
                 )
-            }
-
-            if (uiState.isLoading) {
-                ProcessingOverlay(text = uiState.loadingMessage)
             }
 
         } else {
@@ -221,7 +209,6 @@ private fun captureImage(
             }
 
             override fun onError(exception: ImageCaptureException) {
-                // Handle capture error
             }
         }
     )

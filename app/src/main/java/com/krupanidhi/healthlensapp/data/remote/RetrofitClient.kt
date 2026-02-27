@@ -9,9 +9,10 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val FOOD_FACTS_BASE_URL = "https://world.openfoodfacts.org/api/v0/"
-    private const val BACKEND_BASE_URL = "https://ai-food-nutrition-android-1.onrender.com/"
 
+    private const val BASE_URL = "https://ai-food-nutrition-android-2.onrender.com/"
+
+    // Moshi instance, which is already a dependency in your project
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
@@ -20,27 +21,22 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    // The OkHttpClient is now configured for maximum resilience during demos
-    private val httpClient = OkHttpClient.Builder()
+    private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(loggingInterceptor)
-        // Increased timeout to 60 seconds to guarantee Render has time to wake up
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private fun getRetrofit(baseUrl: String): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl(baseUrl)
+    private val retrofit: Retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(okHttpClient)
+            // Use the Moshi converter factory
             .addConverterFactory(MoshiConverterFactory.create(moshi))
-            .client(httpClient)
             .build()
     }
 
-    val foodFactsApi: FoodFactsApiService by lazy {
-        getRetrofit(FOOD_FACTS_BASE_URL).create(FoodFactsApiService::class.java)
-    }
-
-    val backendApi: BackendApiService by lazy {
-        getRetrofit(BACKEND_BASE_URL).create(BackendApiService::class.java)
+    val apiService: AnalysisApiService by lazy {
+        retrofit.create(AnalysisApiService::class.java)
     }
 }

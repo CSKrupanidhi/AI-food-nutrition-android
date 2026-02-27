@@ -1,6 +1,6 @@
 package com.krupanidhi.healthlensapp.presentation.result
 
-import com.krupanidhi.healthlensapp.data.remote.dto.backend.v2.BackendResponseV2
+import com.krupanidhi.healthlensapp.data.remote.dto.AnalyzeBarcodeResponse
 
 /**
  * A sealed class to represent the raw result from the scanner.
@@ -18,5 +18,5 @@ object ResultDataHolder {
     var scanResult: ScanResult? = null
 
     // Used to pass the final data from AnalysisScreen -> ResultScreen
-    var analysis: BackendResponseV2? = null
+    var analysis: AnalyzeBarcodeResponse? = null
 }

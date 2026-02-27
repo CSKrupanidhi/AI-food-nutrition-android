@@ -8,16 +8,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.krupanidhi.healthlensapp.data.remote.dto.backend.v2.BackendResponseV2
-import com.krupanidhi.healthlensapp.presentation.result.components.AlertsCard
-import com.krupanidhi.healthlensapp.presentation.result.components.VerdictCard
+import com.krupanidhi.healthlensapp.data.remote.dto.AnalyzeBarcodeResponse
 
+// This data class is for a different feature and is not the cause of the error
 data class ProductAlternative(val name: String, val imageUrl: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,7 +22,7 @@ data class ProductAlternative(val name: String, val imageUrl: String?)
 fun ResultScreen(navController: NavController) {
     val viewModel: ResultViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val analysis = uiState.analysis
+    val analysisResponse = uiState.analysis
 
     Scaffold(
         topBar = {
@@ -45,8 +42,8 @@ fun ResultScreen(navController: NavController) {
                 .padding(paddingValues),
             contentAlignment = Alignment.Center
         ) {
-            if (analysis != null) {
-                ResultContent(analysis)
+            if (analysisResponse != null) {
+                ResultContent(analysisResponse)
             } else {
                 Text("Error: Analysis data is not available.")
             }
@@ -55,59 +52,37 @@ fun ResultScreen(navController: NavController) {
 }
 
 @Composable
-private fun ResultContent(analysis: BackendResponseV2) {
+private fun ResultContent(response: AnalyzeBarcodeResponse) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Overall Verdict from the new 'summary' object
         item {
-            VerdictCard(verdict = analysis.summary.overallVerdict)
+            Text("Analysis for ${response.productName ?: "N/A"}", style = MaterialTheme.typography.headlineSmall)
+            // 'brand' does not exist in the new response, so it is removed.
         }
 
-        // 2. Ingredient Alerts from the new 'ingredientAnalysis' object
-        if (analysis.ingredientAnalysis.available && analysis.ingredientAnalysis.alerts.isNotEmpty()) {
-            item {
-                AlertsCard(
-                    title = "Ingredient Alerts",
-                    alerts = analysis.ingredientAnalysis.alerts.map { it.message }, // Extracting the message string
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                )
+        // Access the nested 'analysis' object for score and rating
+        response.analysis?.let { analysisResult ->
+            analysisResult.score?.let {
+                item {
+                    Text("Score: $it", style = MaterialTheme.typography.titleLarge)
+                }
             }
-        }
-
-        // 3. Nutrition Alerts from the new 'nutritionAnalysis' object
-        if (analysis.nutritionAnalysis.available && analysis.nutritionAnalysis.alerts.isNotEmpty()) {
-            item {
-                AlertsCard(
-                    title = "Nutrition Alerts",
-                    alerts = analysis.nutritionAnalysis.alerts.map { it.message }, // Extracting the message string
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                )
+            analysisResult.rating?.let {
+                item {
+                    Text("Rating: $it", style = MaterialTheme.typography.titleMedium)
+                }
             }
-        }
-        
-        // 4. Recommendations
-        if (analysis.recommendations.isNotEmpty()) {
-            item {
-                AlertsCard(
-                    title = "Recommendations",
-                    alerts = analysis.recommendations,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
+            if (analysisResult.warnings?.isNotEmpty() == true) {
+                item {
+                    Text("Warnings:", style = MaterialTheme.typography.titleSmall)
+                    analysisResult.warnings.forEach { warning ->
+                        Text("• $warning")
+                    }
+                }
             }
-        }
-
-        // 5. Disclaimer
-        item {
-            Text(
-                text = analysis.disclaimer,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.Gray,
-                fontStyle = FontStyle.Italic,
-                modifier = Modifier.padding(top = 16.dp)
-            )
         }
     }
 }
