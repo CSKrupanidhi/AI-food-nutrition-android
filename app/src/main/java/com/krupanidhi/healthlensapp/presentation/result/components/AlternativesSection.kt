@@ -23,8 +23,9 @@ fun AlternativesSection(alternatives: List<ProductAlternative>) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(horizontal = 4.dp)
         ) {
-            items(alternatives) {
-                AlternativeCard(it)
+            // Correct items call for List<ProductAlternative>
+            items(alternatives) { alternative ->
+                AlternativeCard(alternative)
             }
         }
     }
@@ -37,7 +38,10 @@ private fun AlternativeCard(alternative: ProductAlternative) {
     ) {
         Column {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current).data(alternative.imageUrl).crossfade(true).build(),
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(alternative.imageUrl)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = alternative.name,
                 modifier = Modifier
                     .fillMaxWidth()

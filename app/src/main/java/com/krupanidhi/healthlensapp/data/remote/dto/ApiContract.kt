@@ -14,9 +14,14 @@ data class AnalyzeBarcodeRequest(
 
 @JsonClass(generateAdapter = true)
 data class AnalyzeBarcodeResponse(
-    @Json(name = "product_name") val productName: String?,
-    @Json(name = "barcode") val barcode: String?,
+    @Json(name = "product") val product: ProductInfo?, // Matches the backend 'product' object
     @Json(name = "analysis") val analysis: AnalysisResult?
+)
+
+@JsonClass(generateAdapter = true)
+data class ProductInfo(
+    @Json(name = "name") val name: String?, // This is the actual product name
+    @Json(name = "brand") val brand: String?
 )
 
 @JsonClass(generateAdapter = true)

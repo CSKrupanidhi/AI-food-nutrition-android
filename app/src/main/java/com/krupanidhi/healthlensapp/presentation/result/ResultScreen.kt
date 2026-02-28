@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.krupanidhi.healthlensapp.data.remote.dto.AnalyzeBarcodeResponse
 
-// This data class is for a different feature and is not the cause of the error
+// Restoration of the missing class to fix AlternativesSection errors
 data class ProductAlternative(val name: String, val imageUrl: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,11 +59,16 @@ private fun ResultContent(response: AnalyzeBarcodeResponse) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Analysis for ${response.productName ?: "N/A"}", style = MaterialTheme.typography.headlineSmall)
-            // 'brand' does not exist in the new response, so it is removed.
+            // Updated mapping to match nested structure
+            Text(
+                text = "Analysis for ${response.product?.name ?: "N/A"}", 
+                style = MaterialTheme.typography.headlineSmall
+            )
+            response.product?.brand?.let {
+                Text(text = "Brand: $it", style = MaterialTheme.typography.bodyMedium)
+            }
         }
 
-        // Access the nested 'analysis' object for score and rating
         response.analysis?.let { analysisResult ->
             analysisResult.score?.let {
                 item {
