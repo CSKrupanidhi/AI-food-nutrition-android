@@ -44,8 +44,8 @@ fun AppNavigation() {
             ScannerScreen(navController = navController, scanType = scanType)
         }
         composable(Screen.Analysis.route) { // New route
-            // AnalysisScreen now handles its own navigation via its ViewModel
-            AnalysisScreen()
+            // Pass the navController to AnalysisScreen as it now requires it for the "Scan Another Product" button
+            AnalysisScreen(navController = navController)
         }
         composable(Screen.Result.route) {
             ResultScreen(navController = navController)

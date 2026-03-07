@@ -1,127 +1,76 @@
 package com.krupanidhi.healthlensapp.presentation.analysis
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.krupanidhi.healthlensapp.data.remote.dto.AnalyzeBarcodeResponse
+import androidx.navigation.NavController
+import com.krupanidhi.healthlensapp.navigation.Screen
 import com.krupanidhi.healthlensapp.presentation.result.ResultDataHolder
 import com.krupanidhi.healthlensapp.presentation.result.ScanResult
 
 @Composable
-fun AnalysisScreen() {
+fun AnalysisScreen(navController: NavController) {
     val viewModel: AnalysisViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    // Retrieve the scan result from the holder
     val scanResult = remember { ResultDataHolder.scanResult }
 
-    // REQUIREMENT: Automatically send barcode to backend
+    // Collect navigation events to move to the Result screen
+    LaunchedEffect(Unit) {
+        viewModel.navigationEvent.collect { event ->
+            when (event) {
+                is AnalysisNavigationEvent.NavigateToResult -> {
+                    navController.navigate(Screen.Result.route) {
+                        // Pop AnalysisScreen so we don't go back to it
+                        popUpTo(Screen.Analysis.route) { inclusive = true }
+                    }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(scanResult) {
         if (scanResult is ScanResult.Barcode && uiState is AnalysisUiState.Idle) {
             viewModel.onAnalyzeClicked(scanResult.value)
-            // Clear the result holder so it doesn't re-trigger on config changes
             ResultDataHolder.scanResult = null
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(contentAlignment = Alignment.Center) {
             when (val state = uiState) {
                 is AnalysisUiState.Idle -> {
-                    // Only show input if there was no scanned barcode
-                    AnalysisInputView { barcode ->
-                        viewModel.onAnalyzeClicked(barcode)
-                    }
+                    // This could be a fallback if no scan result is present
+                    Text("Ready to analyze...")
                 }
                 is AnalysisUiState.Loading -> {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(text = "Analyzing Product...")
-                }
-                is AnalysisUiState.Success -> {
-                    AnalysisResultView(result = state.response) {
-                        viewModel.resetState()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("Analyzing product...")
                     }
                 }
                 is AnalysisUiState.Error -> {
-                    ErrorView(message = state.message) {
-                        viewModel.resetState()
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(onClick = { viewModel.resetState() }) {
+                            Text("Try Again")
+                        }
                     }
+                }
+                is AnalysisUiState.Success -> {
+                    // REQUIREMENT: Handled by navigation event, but UI branch must be present
+                    Text("Analysis Successful! Navigating...")
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AnalysisInputView(onAnalyzeClicked: (String) -> Unit) {
-    var barcode by remember { mutableStateOf("") }
-    Text("Analyze Product", style = MaterialTheme.typography.headlineMedium)
-    Spacer(modifier = Modifier.height(16.dp))
-    OutlinedTextField(
-        value = barcode,
-        onValueChange = { barcode = it },
-        label = { Text("Enter Barcode") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(modifier = Modifier.height(24.dp))
-    Button(
-        onClick = { onAnalyzeClicked(barcode) },
-        enabled = barcode.isNotBlank(),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text("Analyze Now")
-    }
-}
-
-@Composable
-private fun AnalysisResultView(result: AnalyzeBarcodeResponse, onDone: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Analysis for ${result.product?.name ?: "N/A"}", style = MaterialTheme.typography.titleLarge)
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            result.analysis?.let {
-                Text("Score: ${it.score ?: "N/A"}", style = MaterialTheme.typography.headlineSmall)
-                Text("Rating: ${it.rating ?: "N/A"}", style = MaterialTheme.typography.titleMedium)
-                if(it.warnings?.isNotEmpty() == true) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Warnings:", style = MaterialTheme.typography.titleSmall)
-                    it.warnings.forEach { warning ->
-                        Text("• $warning", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-    }
-    Spacer(modifier = Modifier.height(24.dp))
-    Button(onClick = onDone) {
-        Text("Scan Another Product")
-    }
-}
-
-@Composable
-private fun ErrorView(message: String, onRetry: () -> Unit) {
-    Text(
-        text = message,
-        color = MaterialTheme.colorScheme.error
-    )
-    Spacer(modifier = Modifier.height(24.dp))
-    Button(onClick = onRetry) {
-        Text("Try Again")
     }
 }
