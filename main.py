@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile, File, Form
 from database import get_connection
 from models import BarcodeRequest
 from logic_engine import analyze_product
@@ -8,14 +8,89 @@ from nutrition import (
     nutrition_for_serving
 )
 
+import os
+import json
+import re
+from dotenv import load_dotenv
+from openai import OpenAI
+
+# Azure Vision
+from azure.ai.vision.imageanalysis import ImageAnalysisClient
+from azure.ai.vision.imageanalysis.models import VisualFeatures
+from azure.core.credentials import AzureKeyCredential
+
+
+
 app = FastAPI(title="AI Food Nutrition API")
 
+# ---------------------------------------------------------
+# AZURE OPENAI CLIENT
+# ---------------------------------------------------------
 
+client = OpenAI(
+    base_url=os.getenv("AZURE_OPENAI_ENDPOINT"),
+    api_key=os.getenv("AZURE_OPENAI_KEY")
+)
+
+# ---------------------------------------------------------
+# AZURE VISION CLIENT (OCR)
+# ---------------------------------------------------------
+vision_client = ImageAnalysisClient(
+    endpoint=os.getenv("AZURE_VISION_ENDPOINT"),
+    credential=AzureKeyCredential(os.getenv("AZURE_VISION_KEY"))
+)
+
+# ---------------------------------------------------------
+# UTIL: CLEAN OCR TEXT
+# ---------------------------------------------------------
+def clean_ingredients_text(text: str) -> str:
+    lines = text.split("\n")
+    filtered = []
+
+    for line in lines:
+        line = line.strip()
+
+        # remove noise (numbers, addresses, etc.)
+        if len(line) > 3 and not re.search(r'\d{4,}', line):
+            filtered.append(line)
+
+    return "\n".join(filtered)
+
+
+# ---------------------------------------------------------
+# OCR FUNCTION
+# ---------------------------------------------------------
+def extract_text_from_image(image_bytes: bytes) -> str:
+    try:
+        result = vision_client.analyze(
+            image_data=image_bytes,
+            visual_features=[VisualFeatures.READ]
+        )
+
+        extracted_text = ""
+
+        if result.read:
+            for block in result.read.blocks:
+                for line in block.lines:
+                    extracted_text += line.text + "\n"
+
+        return extracted_text.strip()
+
+    except Exception as e:
+        return ""
+
+
+# ---------------------------------------------------------
+# HOME
+# ---------------------------------------------------------
 @app.get("/")
 def home():
     return {"status": "API running"}
 
 
+# ---------------------------------------------------------
+# BARCODE ANALYSIS
+# ---------------------------------------------------------
 @app.post("/analyze-barcode")
 def analyze_barcode(request: BarcodeRequest):
 
@@ -23,7 +98,6 @@ def analyze_barcode(request: BarcodeRequest):
     cur = conn.cursor()
 
     try:
-        # 🔎 Fetch product from DB
         cur.execute(
             """
             SELECT
@@ -61,51 +135,34 @@ def analyze_barcode(request: BarcodeRequest):
             "ingredients": row[9],
         }
 
-        # 🧮 Nutrition for entire package
         package_nutrition = nutrition_for_package(product)
-
-        # 🍽️ AI recommended serving
         recommended_serving = recommend_serving(product)
+        serving_nutrition = nutrition_for_serving(product, recommended_serving)
 
-        # 📊 Nutrition per AI serving
-        serving_nutrition = nutrition_for_serving(
-            product,
-            recommended_serving
-        )
-
-        # 🏷️ Label servings per pack
         label_servings_per_pack = None
         if product["serving_size"]:
             label_servings_per_pack = round(
-                product["package_quantity"] / product["serving_size"],
-                2
+                product["package_quantity"] / product["serving_size"], 2
             )
 
-        # 🤖 AI servings per pack
         ai_servings_per_pack = round(
-            product["package_quantity"] / recommended_serving,
-            2
+            product["package_quantity"] / recommended_serving, 2
         )
 
-        # 🧠 Logic engine scoring
         analysis = analyze_product(serving_nutrition)
+
         return {
             "product": {
                 "name": product["name"],
                 "brand": product["brand"]
             },
-
             "package_quantity_g": product["package_quantity"],
-
             "label_serving_g": product["serving_size"],
             "label_servings_per_pack": label_servings_per_pack,
-
             "recommended_serving_g": recommended_serving,
             "recommended_servings_per_pack": ai_servings_per_pack,
-
             "package_nutrition": package_nutrition,
             "nutrition_per_recommended_serving": serving_nutrition,
-
             "analysis": analysis
         }
 
@@ -116,3 +173,92 @@ def analyze_barcode(request: BarcodeRequest):
     finally:
         cur.close()
         conn.close()
+
+
+# ---------------------------------------------------------
+# INGREDIENT SCAN (OCR + AI)
+# ---------------------------------------------------------
+@app.post("/scan-ingredients")
+async def scan_ingredients(
+    image: UploadFile = File(...),
+    age: int = Form(...),
+    conditions: str = Form(""),
+    goal: str = Form("")
+):
+    try:
+        contents = await image.read()
+
+        # ---------------- OCR ----------------
+        raw_text = extract_text_from_image(contents)
+
+        if not raw_text:
+            return {"error": "No text detected from image"}
+
+        clean_text = clean_ingredients_text(raw_text)
+
+        # ---------------- PROMPT ----------------
+        system_prompt = f"""
+You are a nutrition expert AI.
+
+You will be given food ingredient text.
+
+Tasks:
+1. Extract ingredients
+2. Identify harmful ingredients
+3. Explain why harmful
+4. Give personalized suggestions
+
+User Profile:
+- Age: {age}
+- Conditions: {conditions}
+- Goal: {goal}
+
+Return STRICT JSON only:
+
+{{
+ "ingredients": [],
+ "harmful_ingredients": [
+   {{
+     "name": "",
+     "reason": ""
+   }}
+ ],
+ "suggestions": []
+}}
+"""
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {
+                "role": "user",
+                "content": f"Analyze these ingredients:\n{clean_text}"
+            }
+        ]
+
+        # ---------------- AI CALL ----------------
+        response = client.chat.completions.create(
+            model=os.getenv("AZURE_OPENAI_DEPLOYMENT"),
+            messages=messages,
+            max_completion_tokens=1000
+        )
+
+        ai_output = response.choices[0].message.content or ""
+
+        # ---------------- SAFE JSON PARSE ----------------
+        try:
+            parsed_output = json.loads(ai_output)
+        except:
+            parsed_output = {
+                "raw_output": ai_output,
+                "error": "Invalid JSON from AI"
+            }
+
+        # ---------------- RESPONSE ----------------
+        return {
+            "product": {"name": "Scanned Product"},
+            "extracted_text": clean_text,
+            "analysis": parsed_output
+        }
+
+    except Exception as e:
+        return {"error": str(e)}
