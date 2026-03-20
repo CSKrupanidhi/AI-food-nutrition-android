@@ -219,6 +219,14 @@ Return STRICT JSON only:
 - You MUST produce output
 - Do NOT return empty response
 - Always return valid JSON
+Return STRICT JSON only.
+
+Limit:
+- ingredients: max 20
+- harmful_ingredients: max 5
+- suggestions: max 5
+
+Be concise. Avoid long explanations.
 
 {{
  "ingredients": [],
@@ -245,9 +253,14 @@ Return STRICT JSON only:
         response = client.chat.completions.create(
             model=os.getenv("AZURE_OPENAI_DEPLOYMENT"),
             messages=messages,
-            max_completion_tokens=1200,
+            max_completion_tokens=1500,
             response_format={"type": "json_object"} 
         )
+        
+        import time
+        start = time.time()
+        response = client.chat.completions.create(...)
+        print("AI TIME:", time.time() - start)
 
         ai_output = response.choices[0].message.content or ""
 
@@ -276,6 +289,7 @@ Return STRICT JSON only:
         return {
             "product": {"name": "Scanned Product"},
             "extracted_text": clean_text,
+            "debug_raw_ai": ai_output,
             "analysis": parsed_output
         }
 
