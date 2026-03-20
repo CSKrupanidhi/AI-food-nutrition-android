@@ -256,11 +256,6 @@ Be concise. Avoid long explanations.
             max_completion_tokens=1500,
             response_format={"type": "json_object"} 
         )
-        
-        import time
-        start = time.time()
-        response = client.chat.completions.create(...)
-        print("AI TIME:", time.time() - start)
 
         ai_output = response.choices[0].message.content or ""
 
