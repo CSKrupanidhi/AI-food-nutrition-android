@@ -20,7 +20,7 @@ from azure.ai.vision.imageanalysis.models import VisualFeatures
 from azure.core.credentials import AzureKeyCredential
 
 
-
+load_dotenv()
 app = FastAPI(title="AI Food Nutrition API")
 
 # ---------------------------------------------------------
@@ -207,6 +207,7 @@ Tasks:
 2. Identify harmful ingredients
 3. Explain why harmful
 4. Give personalized suggestions
+5. Only include actual ingredients (not nutrition values like fat, sugar %, calories)
 
 User Profile:
 - Age: {age}
@@ -214,6 +215,10 @@ User Profile:
 - Goal: {goal}
 
 Return STRICT JSON only:
+- If ingredients are unclear, make best possible extraction
+- You MUST produce output
+- Do NOT return empty response
+- Always return valid JSON
 
 {{
  "ingredients": [],
@@ -231,7 +236,8 @@ Return STRICT JSON only:
             {"role": "system", "content": system_prompt},
             {
                 "role": "user",
-                "content": f"Analyze these ingredients:\n{clean_text}"
+                "content": f""" 
+                {clean_text}"""
             }
         ]
 
@@ -239,7 +245,8 @@ Return STRICT JSON only:
         response = client.chat.completions.create(
             model=os.getenv("AZURE_OPENAI_DEPLOYMENT"),
             messages=messages,
-            max_completion_tokens=1000
+            max_completion_tokens=1200,
+            response_format={"type": "json_object"} 
         )
 
         ai_output = response.choices[0].message.content or ""
@@ -252,8 +259,20 @@ Return STRICT JSON only:
                 "raw_output": ai_output,
                 "error": "Invalid JSON from AI"
             }
-
+        
         # ---------------- RESPONSE ----------------
+        """return {
+            "product": {
+                "name": "Scanned Product"
+            },
+            "extracted_text": extracted_text,
+            "analysis": parsed_output   # ✅ CLEAN JSON
+        }
+        return {
+            "debug_raw_ai": ai_output,   # 🔥 ADD THIS
+            "product": {"name": "Scanned Product"},
+            "extracted_text": clean_text,
+        }"""
         return {
             "product": {"name": "Scanned Product"},
             "extracted_text": clean_text,
