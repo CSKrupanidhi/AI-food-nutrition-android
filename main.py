@@ -209,16 +209,22 @@ Tasks:
 4. Give personalized suggestions
 5. Only include actual ingredients (not nutrition values like fat, sugar %, calories)
 
+You MUST always return output.
+You MUST NOT return empty response.
+
+If you cannot find ingredients, return:
+
+{{
+ "ingredients": [],
+ "harmful_ingredients": [],
+ "suggestions": ["Unable to analyze clearly. Try better image"]
+}}
+
 User Profile:
 - Age: {age}
 - Conditions: {conditions}
 - Goal: {goal}
 
-Return STRICT JSON only:
-- If ingredients are unclear, make best possible extraction
-- You MUST produce output
-- Do NOT return empty response
-- Always return valid JSON
 Return STRICT JSON only.
 
 Limit:
@@ -258,8 +264,13 @@ Be concise. Avoid long explanations.
         )
 
         ai_output = response.choices[0].message.content or ""
+        import logging
 
-        # ---------------- SAFE JSON PARSE ----------------
+        logging.basicConfig(level=logging.INFO)
+
+        logging.info("EXTRACTED TEXT:\n%s", clean_text)
+        logging.info("AI RAW RESPONSE:\n%s", ai_output)
+                # ---------------- SAFE JSON PARSE ----------------
         try:
             parsed_output = json.loads(ai_output)
         except:
