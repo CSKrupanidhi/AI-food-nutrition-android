@@ -301,3 +301,141 @@ Be concise. Avoid long explanations.
 
     except Exception as e:
         return {"error": str(e)}
+    
+
+
+
+# ---------------------------------------------------------
+# MEDICINE SCAN (OCR + AI ONLY PERSONALIZATION)
+# ---------------------------------------------------------
+@app.post("/scan-medicine")
+async def scan_medicine(
+    image: UploadFile = File(...),
+    age: int = Form(...),
+    conditions: str = Form(""),
+    allergies: str = Form("")
+):
+    try:
+        contents = await image.read()
+
+        # ---------------- OCR ----------------
+        raw_text = extract_text_from_image(contents)
+
+        if not raw_text:
+            return {"error": "No text detected from image"}
+
+        # ---------------- CLEAN TEXT ----------------
+        def clean_medicine_text(text: str) -> str:
+            text = text.lower()
+            text = re.sub(r'[^a-z0-9\s\-]', ' ', text)
+            text = re.sub(r'\s+', ' ', text)
+            return text.strip()
+
+        clean_text = clean_medicine_text(raw_text)
+
+        # ---------------- PROMPT (PERSONALIZED AI) ----------------
+        system_prompt = f"""
+You are a medical safety assistant AI.
+
+Analyze the medicine from OCR text and provide SAFE, PERSONALIZED insights.
+
+User Profile:
+- Age: {age}
+- Conditions: {conditions}
+- Allergies: {allergies}
+
+STRICT RULES:
+- If medicine name is unclear → return "unknown"
+- Do NOT guess
+- Do NOT provide dosage
+- Do NOT prescribe
+- Only general safe information
+- PERSONALIZE warnings based on user profile
+- Add strong disclaimer in doctors_note
+
+Return STRICT JSON only:
+
+{{
+  "medicine_name": "",
+  "confidence": 0,
+  "uses": [],
+  "side_effects": [],
+  "warnings": [],
+  "personalized_warnings": [],
+  "contraindications": [],
+  "risk_level": "low | medium | high",
+  "requires_doctor": false,
+  "doctors_note": ""
+}}
+
+Limits:
+- uses: max 5
+- side_effects: max 5
+- warnings: max 5
+- personalized_warnings: max 5
+"""
+
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": clean_text}
+        ]
+
+        # ---------------- AI CALL ----------------
+        response = client.chat.completions.create(
+            model=os.getenv("AZURE_OPENAI_DEPLOYMENT"),
+            messages=messages,
+            max_completion_tokens=2000,
+            response_format={"type": "json_object"}
+        )
+
+        ai_output = response.choices[0].message.content or ""
+
+        import logging
+        logging.basicConfig(level=logging.INFO)
+
+        logging.info("MEDICINE OCR TEXT:\n%s", clean_text)
+        logging.info("AI RAW RESPONSE:\n%s", ai_output)
+
+        # ---------------- SAFE JSON PARSE ----------------
+        try:
+            parsed_output = json.loads(ai_output)
+        except:
+            parsed_output = {
+                "error": "Invalid JSON from AI",
+                "raw_output": ai_output
+            }
+
+        # ---------------- VALIDATION (LIGHT) ----------------
+        def validate_medicine_data(data: dict):
+            defaults = {
+                "medicine_name": "unknown",
+                "confidence": 0,
+                "uses": [],
+                "side_effects": [],
+                "warnings": [],
+                "personalized_warnings": [],
+                "contraindications": [],
+                "risk_level": "medium",
+                "requires_doctor": False,
+                "doctors_note": "Consult a doctor before use"
+            }
+
+            for key, value in defaults.items():
+                if key not in data:
+                    data[key] = value
+
+            return data
+
+        if "error" not in parsed_output:
+            parsed_output = validate_medicine_data(parsed_output)
+
+        # ---------------- FINAL RESPONSE ----------------
+        return {
+            "product": {"name": "Scanned Medicine"},
+            "extracted_text": clean_text,
+            "debug_raw_ai": ai_output,
+            "analysis": parsed_output
+        }
+
+    except Exception as e:
+        return {"error": str(e)}
