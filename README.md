@@ -2,7 +2,7 @@
 
 HealthLens is an Android-based food, nutrition, and health-awareness application. It helps users understand food and medicine labels by combining barcode scanning, camera-based label capture, OCR, nutrition calculations, personalized risk rules, and smart alternatives.
 
-> **Project status:** The repository is currently organized as parallel development branches. `main` is the integration/documentation branch; the working Android, backend, and AI components are maintained in their respective branches.
+> **Project status:** The Android app, backend, AI logic, and docs branch snapshots are available under [`branches/`](branches/). The original Git branches remain available for ongoing development and history.
 
 ## What the project does
 
@@ -20,11 +20,13 @@ The application is intended for health awareness and education. It is not a diag
 
 | Branch | Responsibility | Main technologies |
 | --- | --- | --- |
-| `main` | Integration point and project documentation. Currently contains the repository scaffold. | Markdown |
-| `android-dev` | Android mobile application, navigation, camera scanning, barcode/manual entry, result screens, and API clients. | Kotlin, Jetpack Compose, CameraX, ML Kit, Retrofit, Moshi |
-| `backend-dev` | HTTP API, database-backed barcode lookup, nutrition calculations, OCR-based ingredient scanning, and medicine-label scanning. | Python, FastAPI, PostgreSQL, Azure Vision, Azure OpenAI |
-| `ai-logic` | Reusable analysis rules for nutrition, ingredients, age, health conditions, goals, normalization, recommendations, and response formatting. | Python |
-| `docs` | Documentation branch. It currently mirrors the initial project scaffold and can be used for documentation-only changes. | Markdown |
+| `main` | Integration point and project documentation. | Markdown |
+| `android-dev` | [`branches/android-dev/`](branches/android-dev/): Android mobile application, navigation, camera scanning, barcode/manual entry, result screens, and API clients. | Kotlin, Jetpack Compose, CameraX, ML Kit, Retrofit, Moshi |
+| `backend-dev` | [`branches/backend-dev/`](branches/backend-dev/): HTTP API, database-backed barcode lookup, nutrition calculations, OCR-based ingredient scanning, and medicine-label scanning. | Python, FastAPI, PostgreSQL, Azure Vision, Azure OpenAI |
+| `ai-logic` | [`branches/ai-logic/`](branches/ai-logic/): reusable analysis rules for nutrition, ingredients, age, health conditions, goals, normalization, recommendations, and response formatting. | Python |
+| `docs` | [`branches/docs/`](branches/docs/): snapshot of the original documentation scaffold. | Markdown |
+
+These are source snapshots, not nested Git repositories; their source commit IDs are recorded in [`branches/README.md`](branches/README.md). Continue development on the corresponding Git branch to retain its history.
 
 ### Branch integration flow
 
@@ -86,9 +88,10 @@ AZURE_VISION_ENDPOINT=https://...
 AZURE_VISION_KEY=...
 ```
 
-Install and run the backend from the `backend-dev` branch:
+Install and run the backend snapshot:
 
 ```bash
+cd branches/backend-dev
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -121,7 +124,7 @@ cd AI-food-nutrition-android
 git branch -a
 ```
 
-Work on the relevant branch:
+The checked-in snapshots are under `branches/`. For work that should retain branch history, switch to the corresponding Git branch:
 
 ```bash
 git switch android-dev   # Android client
@@ -130,7 +133,7 @@ git switch ai-logic      # Analysis engine
 git switch docs          # Documentation
 ```
 
-For Android development, open the `android-dev` branch in Android Studio, allow Gradle to synchronize, configure an emulator or physical device, and grant camera permission when testing scan flows. The Android app requires access to the backend API; use a device-reachable backend URL rather than assuming `localhost` from an emulator or phone.
+For Android development, open `branches/android-dev` in Android Studio, allow Gradle to synchronize, configure an emulator or physical device, and grant camera permission when testing scan flows. The Android app requires access to the backend API; use a device-reachable backend URL rather than assuming `localhost` from an emulator or phone.
 
 ## Security and privacy
 
